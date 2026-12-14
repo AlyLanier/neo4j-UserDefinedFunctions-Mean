@@ -32,7 +32,6 @@ public class Neo4jToString {
     }
 
     private String nodeToString(Node node){
-        String quote;
         String ret = "(";
         for(Label label : node.getLabels()){
             ret += ":" + label.name();
@@ -41,8 +40,7 @@ public class Neo4jToString {
         if(properties.size() > 0){
             ret += " {";
             for (Map.Entry<String, Object> entry : properties.entrySet()) {
-                quote = entry.getValue() instanceof String ? "'" : "";
-                ret += entry.getKey() + ": " + quote + String.valueOf(entry.getValue()) + quote + ", ";
+                ret += entry.getKey() + ": " + valueToString(entry.getValue()) + ", ";
             }
             ret = ret.substring(0, ret.length() - 2);
             ret += "}";
@@ -52,15 +50,13 @@ public class Neo4jToString {
     }
 
     private String relationToString(Relationship relation){
-        String quote;
         String ret = "[";
         ret += ":" + relation.getType().name();
         Map<String, Object> properties = relation.getAllProperties();
         if(properties.size() > 0){
             ret += " {";
             for (Map.Entry<String, Object> entry : properties.entrySet()) {
-                quote = entry.getValue() instanceof String ? "'" : "";
-                ret += entry.getKey() + ": " + quote + String.valueOf(entry.getValue()) + quote + ", ";
+                ret += entry.getKey() + ": " + valueToString(entry.getValue()) + ", ";
             }
             ret = ret.substring(0, ret.length() - 2);
             ret += "}";
@@ -69,13 +65,54 @@ public class Neo4jToString {
         return ret;
     }
 
+    private String valueToString(Object value){
+        if(value instanceof String){
+            return "'" + value + "'";
+        }
+        String ret = "[";
+        if(value instanceof long[]){
+            for(long element : (long[]) value){
+                ret += element + ", ";
+            }
+        }else if(value instanceof double[]){
+            for(double element : (double[]) value){
+                ret += element + ", ";
+            }
+        }else if(value instanceof boolean[]){
+            for(boolean element : (boolean[]) value){
+                ret += element + ", ";
+            }
+        }else if(value instanceof Object[]){
+            for(Object element : (Object[]) value){
+                ret += valueToString(element) + ", ";
+            }
+        }else{
+            return String.valueOf(value);
+        }
+        if(ret.length() > 1){
+            ret = ret.substring(0, ret.length() - 2);
+        }
+        return ret + "]";
+    }
+
     private String pathToString(Path path){
         String ret = "";
+        String startArrow = "";
+        String endArrow = "";
+        Node previousNodeInPath = null;
+        Relationship currentRelationship = null;
         for(Entity entity: path){
             if(entity instanceof Node){
-                ret += nodeToString((Node) entity);
+                ret += nodeToString(previousNodeInPath = (Node) entity);
             }else if(entity instanceof Relationship){
-                ret += "-" + relationToString((Relationship) entity) + "->";
+                if (previousNodeInPath != null && (currentRelationship = (Relationship) entity).getStartNode().getElementId().equals(previousNodeInPath.getElementId())){
+                    startArrow = "-";
+                    endArrow = "->";
+                }else{
+                    startArrow = "<-";
+                    endArrow = "-";
+                }
+                ret += startArrow + relationToString(currentRelationship) + endArrow;
             }
         }
         return ret;
